@@ -3,13 +3,28 @@
   "name": "jimaku-learn",
   "version": "0.1.0",
   "description": "Netflix 日文字幕學習：點詞查中文、一鍵存單字",
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.netflix.com/*"],
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.netflix.com/*",
+    "https://api.mymemory.translated.net/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://www.netflix.com/watch/*"],
-      "js": ["content.js"],
-      "css": ["content.css"]
+      "matches": [
+        "https://www.netflix.com/watch/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ]
     }
-  ]
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "jimaku-learn 已存單字"
+  }
 }
