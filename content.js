@@ -34,7 +34,9 @@ const DICT = {
 };
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-let overlay, popup, lastText = "";
+let overlay, popup, bar, zhEl, lastText = "";
+const history = []; // {text, time}
+let histIdx = -1, showZh = false, zhCache = {};
 
 function ensureOverlay() {
   if (overlay && document.body.contains(overlay)) return;
@@ -45,6 +47,14 @@ function ensureOverlay() {
   popup.id = "jimaku-popup";
   popup.style.display = "none";
   document.body.appendChild(popup);
+  bar = document.createElement("div");
+  bar.id = "jimaku-bar";
+  bar.innerHTML = '<button id="jimaku-prev">← 上一句</button><span id="jimaku-zh"></span><button id="jimaku-next">下一句 →</button>';
+  document.body.appendChild(bar);
+  zhEl = bar.querySelector("#jimaku-zh");
+  zhEl.onclick = () => { showZh = !showZh; zhEl.style.filter = showZh ? "none" : "blur(6px)"; };
+  bar.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
+  bar.querySelector("#jimaku-next").onclick = () => seekHistory(1);
 }
 
 function showPopup(word, sentence) {
@@ -86,7 +96,36 @@ function renderSubtitle(text) {
     overlay.appendChild(span);
   }
   overlay.style.display = text ? "block" : "none";
-  if (!text) popup.style.display = "none";
+  bar.style.display = text ? "flex" : "none";
+  if (!text) { popup.style.display = "none"; return; }
+  const video = document.querySelector("video");
+  const time = video ? video.currentTime : 0;
+  if (!history.length || history[history.length - 1].text !== text) {
+    history.push({ text, time });
+    histIdx = history.length - 1;
+  }
+  showZh = false;
+  zhEl.textContent = "翻譯中…";
+  zhEl.style.filter = "blur(6px)";
+  translateZh(text).then((zh) => { if (lastText === text) zhEl.textContent = zh || "（無翻譯）"; });
+}
+
+function seekHistory(dir) {
+  const target = histIdx + dir;
+  if (target < 0 || target >= history.length) return;
+  histIdx = target;
+  const video = document.querySelector("video");
+  if (video) video.currentTime = history[histIdx].time;
+}
+
+async function translateZh(text) {
+  if (zhCache[text]) return zhCache[text];
+  try {
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|zh-TW`);
+    const d = await r.json();
+    zhCache[text] = d?.responseData?.translatedText || "";
+  } catch { zhCache[text] = ""; }
+  return zhCache[text];
 }
 
 function currentSubtitle() {
