@@ -75,3 +75,36 @@
   opacity: 0 !important;
   visibility: hidden !important;
 }
+
+#jimaku-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  display: none;
+  align-items: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 8px;
+  max-width: 90vw;
+}
+
+#jimaku-bar button {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#jimaku-zh {
+  font-size: 18px;
+  cursor: pointer;
+  filter: blur(6px);
+  transition: filter 0.2s;
+}
