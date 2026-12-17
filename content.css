@@ -66,3 +66,8 @@
   background: #444;
   cursor: default;
 }
+
+/* 隱藏 Netflix 原生字幕，只留元件的可點字幕（DOM 文字還在，JS 照樣讀得到） */
+.player-timedtext {
+  opacity: 0 !important;
+}
