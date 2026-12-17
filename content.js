@@ -53,8 +53,40 @@ function ensureOverlay() {
   document.body.appendChild(bar);
   zhEl = bar.querySelector("#jimaku-zh");
   zhEl.onclick = () => { showZh = !showZh; zhEl.style.filter = showZh ? "none" : "blur(6px)"; };
+  makeDraggable(overlay, "overlayPos");
+  makeDraggable(bar, "barPos");
   bar.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   bar.querySelector("#jimaku-next").onclick = () => seekHistory(1);
+}
+
+function makeDraggable(el, key) {
+  chrome.storage.local.get(key, (d) => {
+    if (d[key]) { el.style.left = d[key].left; el.style.top = d[key].top; el.style.bottom = "auto"; el.style.transform = "none"; }
+  });
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    const startX = e.clientX, startY = e.clientY;
+    const rect = el.getBoundingClientRect();
+    let moved = false;
+    const move = (ev) => {
+      if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 5) return;
+      moved = true;
+      el.style.left = rect.left + ev.clientX - startX + "px";
+      el.style.top = rect.top + ev.clientY - startY + "px";
+      el.style.bottom = "auto";
+      el.style.transform = "none";
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      if (moved) {
+        chrome.storage.local.set({ [key]: { left: el.style.left, top: el.style.top } });
+        el.addEventListener("click", (ce) => { ce.stopPropagation(); ce.preventDefault(); }, { capture: true, once: true });
+      }
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  });
 }
 
 function showPopup(word, sentence) {
