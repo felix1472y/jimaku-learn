@@ -1,7 +1,7 @@
 #jimaku-overlay {
   position: fixed;
   left: 50%;
-  bottom: 18%;
+  bottom: 10%;
   transform: translateX(-50%);
   z-index: 2147483646;
   background: rgba(0, 0, 0, 0.75);
@@ -68,6 +68,10 @@
 }
 
 /* 隱藏 Netflix 原生字幕，只留元件的可點字幕（DOM 文字還在，JS 照樣讀得到） */
-.player-timedtext {
+.player-timedtext,
+.player-timedtext *,
+.player-timedtext-text-container,
+.player-timedtext-text-container * {
   opacity: 0 !important;
+  visibility: hidden !important;
 }
