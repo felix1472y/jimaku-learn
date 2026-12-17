@@ -88,7 +88,7 @@ function renderSubtitle(text) {
 
 function currentSubtitle() {
   const el = document.querySelector(".player-timedtext-text-container");
-  return el ? el.innerText.replace(/\s+/g, " ").trim() : "";
+  return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
 }
 
 setInterval(() => {
