@@ -1,3 +1,102 @@
-// jimaku-learn content script
-// TODO: 攔截 Netflix 字幕、斷詞、點詞查詞
+// jimaku-learn: Netflix 日文字幕點詞查詞（MVP）
+// 監聽 Netflix 字幕 DOM，斷詞後在字幕上方顯示可點的詞，點詞跳讀音+中文，可存單字。
+
+const DICT = {
+  "今日": ["きょう", "今天"], "明日": ["あした", "明天"], "昨日": ["きのう", "昨天"],
+  "今": ["いま", "現在"], "ここ": ["ここ", "這裡"], "そこ": ["そこ", "那裡"],
+  "私": ["わたし", "我"], "僕": ["ぼく", "我（男性）"], "あなた": ["あなた", "你"],
+  "彼": ["かれ", "他"], "彼女": ["かのじょ", "她／女朋友"], "人": ["ひと", "人"],
+  "行く": ["いく", "去"], "来る": ["くる", "來"], "帰る": ["かえる", "回去"],
+  "見る": ["みる", "看"], "聞く": ["きく", "聽／問"], "話す": ["はなす", "說"],
+  "食べる": ["たべる", "吃"], "飲む": ["のむ", "喝"], "買う": ["かう", "買"],
+  "会う": ["あう", "見面"], "知る": ["しる", "知道"], "思う": ["おもう", "覺得"],
+  "分かる": ["わかる", "懂"], "できる": ["できる", "能做到"], "する": ["する", "做"],
+  "ある": ["ある", "有（無生命）"], "いる": ["いる", "有（有生命）"],
+  "好き": ["すき", "喜歡"], "嫌い": ["きらい", "討厭"], "大丈夫": ["だいじょうぶ", "沒問題"],
+  "本当": ["ほんとう", "真的"], "大変": ["たいへん", "辛苦／不得了"],
+  "言葉": ["ことば", "詞語"], "字幕": ["じまく", "字幕"], "博物館": ["はくぶつかん", "博物館"],
+  "学校": ["がっこう", "學校"], "家": ["いえ", "家"], "店": ["みせ", "店"],
+  "電車": ["でんしゃ", "電車"], "時間": ["じかん", "時間"], "仕事": ["しごと", "工作"],
+  "友達": ["ともだち", "朋友"], "家族": ["かぞく", "家人"], "映画": ["えいが", "電影"],
+  "音楽": ["おんがく", "音樂"], "写真": ["しゃしん", "照片"], "電話": ["でんわ", "電話"],
+  "ありがとう": ["ありがとう", "謝謝"], "すみません": ["すみません", "不好意思"],
+  "お願い": ["おねがい", "拜託"], "ください": ["ください", "請給我／請做"],
+  "つもり": ["つもり", "打算"], "ながら": ["ながら", "一邊…一邊…"],
+  "は": ["は", "（主題助詞）"], "が": ["が", "（主詞助詞）"], "を": ["を", "（受詞助詞）"],
+  "へ": ["へ", "往、到"], "に": ["に", "在／到／給"], "で": ["で", "在（場所）／用"],
+  "と": ["と", "和／的話"], "も": ["も", "也"], "の": ["の", "的"],
+  "か": ["か", "嗎（疑問）"], "ね": ["ね", "呢（確認）"], "よ": ["よ", "喔（強調）"],
+  "だ": ["だ", "是（口語）"], "です": ["です", "是（禮貌）"],
+  "ない": ["ない", "不／沒有"], "たい": ["たい", "想要"],
+};
+
+const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+let overlay, popup, lastText = "";
+
+function ensureOverlay() {
+  if (overlay && document.body.contains(overlay)) return;
+  overlay = document.createElement("div");
+  overlay.id = "jimaku-overlay";
+  document.body.appendChild(overlay);
+  popup = document.createElement("div");
+  popup.id = "jimaku-popup";
+  popup.style.display = "none";
+  document.body.appendChild(popup);
+}
+
+function showPopup(word, sentence) {
+  const entry = DICT[word];
+  popup.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "jimaku-word";
+  title.textContent = entry ? `${word}　${entry[0]}` : word;
+  const meaning = document.createElement("div");
+  meaning.className = "jimaku-meaning";
+  meaning.textContent = entry ? entry[1] : "（字典還沒有這個詞）";
+  const btn = document.createElement("button");
+  btn.className = "jimaku-save";
+  btn.textContent = "＋ 存單字";
+  btn.onclick = () => {
+    chrome.storage.local.get({ saved: [] }, ({ saved }) => {
+      if (!saved.some((s) => s.word === word)) {
+        saved.push({ word, reading: entry?.[0] || "", meaning: entry?.[1] || "", sentence, at: Date.now() });
+        chrome.storage.local.set({ saved });
+      }
+      btn.textContent = "已存 ✓";
+      btn.disabled = true;
+    });
+  };
+  popup.append(title, meaning, btn);
+  popup.style.display = "block";
+}
+
+function renderSubtitle(text) {
+  ensureOverlay();
+  overlay.innerHTML = "";
+  for (const { segment } of segmenter.segment(text)) {
+    const span = document.createElement("span");
+    span.textContent = segment;
+    if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
+      span.className = "jimaku-token";
+      span.onclick = () => showPopup(segment, text);
+    }
+    overlay.appendChild(span);
+  }
+  overlay.style.display = text ? "block" : "none";
+  if (!text) popup.style.display = "none";
+}
+
+function currentSubtitle() {
+  const el = document.querySelector(".player-timedtext-text-container");
+  return el ? el.innerText.replace(/\s+/g, " ").trim() : "";
+}
+
+setInterval(() => {
+  const text = currentSubtitle();
+  if (text !== lastText) {
+    lastText = text;
+    renderSubtitle(text);
+  }
+}, 300);
+
 console.log("[jimaku-learn] loaded");
