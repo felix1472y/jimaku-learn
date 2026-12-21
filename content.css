@@ -130,8 +130,3 @@
   border-bottom: 2px solid #ffd966;
 }
 
-/* 隱藏 YouTube 原生字幕 */
-.ytp-caption-window-container {
-  opacity: 0 !important;
-  visibility: hidden !important;
-}

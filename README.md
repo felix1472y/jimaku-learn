@@ -1,6 +1,6 @@
 # jimaku-learn
 
-Netflix／YouTube 日文字幕學習 Chrome 擴充功能。看劇時點字幕裡的詞，直接看讀音和中文意思，一鍵存單字。
+Netflix 日文字幕學習 Chrome 擴充功能。看劇時點字幕裡的詞，直接看讀音和中文意思，一鍵存單字。
 
 ## 安裝
 

@@ -219,11 +219,6 @@ function seekHistory(dir) {
   if (target < 0 || target >= history.length) return;
   if (dir === 0 && histIdx < 0) return;
   histIdx = target;
-  if (IS_YOUTUBE) {
-    const v = document.querySelector("video");
-    if (v) v.currentTime = Math.max(0, history[histIdx].time - 0.5);
-    return;
-  }
   const ms = Math.max(0, Math.floor((history[histIdx].time - 0.5) * 1000));
   document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
 }
@@ -238,13 +233,7 @@ async function translateZh(text) {
   return zhCache[text];
 }
 
-const IS_YOUTUBE = location.hostname.includes("youtube.com");
-
 function currentSubtitle() {
-  if (IS_YOUTUBE) {
-    const segs = document.querySelectorAll(".ytp-caption-segment");
-    return [...segs].map((e) => e.textContent).join("").replace(/\s+/g, " ").trim();
-  }
   const el = document.querySelector(".player-timedtext-text-container");
   return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
 }
@@ -253,13 +242,8 @@ setInterval(() => {
   const text = currentSubtitle();
   if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text) {
     histIdx = loopIdx;
-    if (IS_YOUTUBE) {
-      const v = document.querySelector("video");
-      if (v) v.currentTime = Math.max(0, history[loopIdx].time - 0.5);
-    } else {
-      const ms = Math.max(0, Math.floor((history[loopIdx].time - 0.5) * 1000));
-      document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
-    }
+    const ms = Math.max(0, Math.floor((history[loopIdx].time - 0.5) * 1000));
+    document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
     return;
   }
   if (text !== lastText) {
@@ -268,12 +252,10 @@ setInterval(() => {
   }
 }, 300);
 
-if (!location.hostname.includes("youtube.com")) {
 const pageScript = document.createElement("script");
 pageScript.src = chrome.runtime.getURL("page.js");
 document.documentElement.appendChild(pageScript);
 pageScript.onload = () => pageScript.remove();
-}
 
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea")) return;

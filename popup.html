@@ -10,6 +10,18 @@ h1{font-size:16px;margin:0 0 10px}
 button{background:#e50914;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer}
 </style></head>
 <body>
+<h1>複習 <span id="due-count"></span></h1>
+<div class="item" id="review-box">
+<div class="word" id="review-word">沒有到期單字</div>
+<div class="reading" id="review-reading"></div>
+<div class="meaning" id="review-meaning"></div>
+<div class="sentence" id="review-sentence"></div>
+<div style="margin-top:10px;display:flex;gap:8px">
+<button id="review-show">顯示答案</button>
+<button id="review-again" style="display:none;background:#555">忘了</button>
+<button id="review-good" style="display:none;background:#2e7d32">記得</button>
+</div>
+</div>
 <h1>設定</h1>
 <div class="item">
 <label><input type="checkbox" id="set-furigana"> 漢字假名注音</label><br>

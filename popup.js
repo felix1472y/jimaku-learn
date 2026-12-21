@@ -38,3 +38,49 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
     a.click();
   };
 });
+
+// SRS 複習：間隔 1/3/7/14/30 天
+const INTERVALS = [1, 3, 7, 14, 30];
+chrome.storage.local.get({ saved: [] }, ({ saved }) => {
+  const now = Date.now();
+  const due = saved.filter((s) => !s.due || s.due <= now);
+  document.getElementById("due-count").textContent = due.length ? `(${due.length} 到期)` : "";
+  let idx = 0;
+  const wordEl = document.getElementById("review-word");
+  const showBtn = document.getElementById("review-show");
+  const againBtn = document.getElementById("review-again");
+  const goodBtn = document.getElementById("review-good");
+  function render() {
+    const cur = due[idx];
+    document.getElementById("review-reading").textContent = "";
+    document.getElementById("review-meaning").textContent = "";
+    document.getElementById("review-sentence").textContent = cur?.sentence || "";
+    againBtn.style.display = goodBtn.style.display = "none";
+    if (!cur) {
+      wordEl.textContent = "複習完了 🎉";
+      showBtn.style.display = "none";
+      return;
+    }
+    wordEl.textContent = cur.word;
+    showBtn.style.display = "";
+  }
+  showBtn.onclick = () => {
+    const cur = due[idx];
+    document.getElementById("review-reading").textContent = cur.reading || "";
+    document.getElementById("review-meaning").textContent = cur.meaning || "";
+    showBtn.style.display = "none";
+    againBtn.style.display = goodBtn.style.display = "";
+  };
+  function grade(remembered) {
+    const cur = due[idx];
+    const item = saved.find((s) => s.word === cur.word);
+    item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
+    item.due = Date.now() + INTERVALS[item.level] * 86400000;
+    chrome.storage.local.set({ saved });
+    idx++;
+    render();
+  }
+  againBtn.onclick = () => grade(false);
+  goodBtn.onclick = () => grade(true);
+  render();
+});
