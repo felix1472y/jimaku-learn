@@ -124,3 +124,8 @@
   font-weight: 500;
   color: #ffd966;
 }
+
+.jimaku-saved {
+  color: #ffd966;
+  border-bottom: 2px solid #ffd966;
+}

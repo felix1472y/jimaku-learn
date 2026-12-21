@@ -39,9 +39,12 @@ const history = []; // {text, time}
 let histIdx = -1, zhCache = {}, dictCache = {};
 const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
 let settings = { ...DEFAULTS };
+let savedWords = new Set();
+chrome.storage.local.get({ saved: [] }, ({ saved }) => { savedWords = new Set(saved.map((x) => x.word)); if (lastText) renderSubtitle(lastText); });
 chrome.storage.local.get({ settings: DEFAULTS }, ({ settings: s }) => { settings = { ...DEFAULTS, ...s }; applySettings(); });
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.settings) { settings = { ...DEFAULTS, ...changes.settings.newValue }; applySettings(); if (lastText) renderSubtitle(lastText); }
+  if (changes.saved) { savedWords = new Set(changes.saved.newValue.map((x) => x.word)); if (lastText) renderSubtitle(lastText); }
 });
 function applySettings() {
   if (!overlay) return;
@@ -131,6 +134,7 @@ async function lookupReading(word) {
 }
 
 async function showPopup(word, sentence) {
+  document.querySelector("video")?.pause();
   popup.innerHTML = "";
   const title = document.createElement("div");
   title.className = "jimaku-word";
@@ -167,7 +171,7 @@ function renderSubtitle(text) {
     const span = document.createElement("span");
     span.textContent = segment;
     if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
-      span.className = "jimaku-token";
+      span.className = "jimaku-token" + (savedWords.has(segment) ? " jimaku-saved" : "");
       span.onclick = () => showPopup(segment, text);
       if (settings.furigana && /\p{Script=Han}/u.test(segment)) {
         lookupReading(segment).then((entry) => {
@@ -203,6 +207,7 @@ function renderSubtitle(text) {
 function seekHistory(dir) {
   const target = histIdx + dir;
   if (target < 0 || target >= history.length) return;
+  if (dir === 0 && histIdx < 0) return;
   histIdx = target;
   const ms = Math.max(0, Math.floor((history[histIdx].time - 0.5) * 1000));
   document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
@@ -235,5 +240,17 @@ const pageScript = document.createElement("script");
 pageScript.src = chrome.runtime.getURL("page.js");
 document.documentElement.appendChild(pageScript);
 pageScript.onload = () => pageScript.remove();
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea")) return;
+  const key = e.key.toLowerCase();
+  if (key === "a") seekHistory(-1);
+  else if (key === "d") seekHistory(1);
+  else if (key === "s") seekHistory(0);
+  else if (key === "escape" && popup?.style.display === "block") {
+    popup.style.display = "none";
+    document.querySelector("video")?.play();
+  }
+});
 
 console.log("[jimaku-learn] loaded");
