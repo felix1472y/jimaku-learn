@@ -65,9 +65,14 @@ function ensureOverlay() {
   popup.id = "jimaku-popup";
   popup.style.display = "none";
   document.body.appendChild(popup);
-  popup.addEventListener("mouseleave", () => {
-    popup.style.display = "none";
-    document.querySelector("video")?.play();
+  document.addEventListener("mousemove", (e) => {
+    if (popup.style.display !== "block") return;
+    const r = popup.getBoundingClientRect();
+    const pad = 30;
+    if (e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) {
+      popup.style.display = "none";
+      document.querySelector("video")?.play();
+    }
   });
   tokensEl = overlay.querySelector("#jimaku-tokens");
   zhEl = overlay.querySelector("#jimaku-zh");
