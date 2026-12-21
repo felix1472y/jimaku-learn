@@ -64,6 +64,10 @@ function ensureOverlay() {
   popup.id = "jimaku-popup";
   popup.style.display = "none";
   document.body.appendChild(popup);
+  popup.addEventListener("mouseleave", () => {
+    popup.style.display = "none";
+    document.querySelector("video")?.play();
+  });
   tokensEl = overlay.querySelector("#jimaku-tokens");
   zhEl = overlay.querySelector("#jimaku-zh");
   zhEl.addEventListener("mouseenter", () => { if (settings.zhBlur) zhEl.style.filter = "none"; });
