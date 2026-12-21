@@ -110,3 +110,7 @@
   filter: blur(6px);
   transition: filter 0.2s;
 }
+
+#jimaku-zh:hover {
+  filter: none;
+}

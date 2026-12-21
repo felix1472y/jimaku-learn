@@ -50,7 +50,6 @@ function ensureOverlay() {
   document.body.appendChild(popup);
   tokensEl = overlay.querySelector("#jimaku-tokens");
   zhEl = overlay.querySelector("#jimaku-zh");
-  zhEl.onclick = () => { showZh = !showZh; zhEl.style.filter = showZh ? "none" : "blur(6px)"; };
   makeDraggable(overlay, "overlayPos");
   overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
@@ -156,9 +155,7 @@ function renderSubtitle(text) {
     history.push({ text, time });
     histIdx = history.length - 1;
   }
-  showZh = false;
   zhEl.textContent = "翻譯中…";
-  zhEl.style.filter = "blur(6px)";
   translateZh(text).then((zh) => { if (lastText === text) zhEl.textContent = zh || "（無翻譯）"; });
 }
 
