@@ -215,7 +215,22 @@ async function showGrammar(text) {
   popup.innerHTML = "";
   const title = document.createElement("div");
   title.className = "jimaku-word";
-  title.textContent = text;
+  const keys = Object.keys(PARTICLES).sort((a, b) => b.length - a.length);
+  let rest = text;
+  while (rest) {
+    let matched = null, at = -1;
+    for (const k of keys) {
+      const i = rest.indexOf(k);
+      if (i >= 0 && (at < 0 || i < at || (i === at && k.length > matched.length))) { matched = k; at = i; }
+    }
+    if (!matched) { title.append(rest); break; }
+    if (at > 0) title.append(rest.slice(0, at));
+    const mark = document.createElement("span");
+    mark.className = "jimaku-mark";
+    mark.textContent = matched;
+    title.appendChild(mark);
+    rest = rest.slice(at + matched.length);
+  }
   const body = document.createElement("div");
   body.className = "jimaku-meaning";
   body.style.whiteSpace = "pre-line";
