@@ -46,7 +46,7 @@ function setCache(map, key, val) {
   if (map.size > CACHE_MAX) map.delete(map.keys().next().value);
 }
 let histIdx = -1, popupHovered = false, loopOn = false, loopIdx = -1, lastLoopSeek = 0;
-const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
+const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28, targetLang: "zh-TW" };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
 chrome.storage.local.get({ saved: [] }, ({ saved }) => { savedWords = new Set(saved.map((x) => x.word)); if (lastText) renderSubtitle(lastText); });
@@ -126,11 +126,14 @@ function makeDraggable(el, key) {
 }
 
 async function lookupWord(word, needTranslation = true) {
-  if (DICT[word]) return DICT[word];
+  const lang = settings.targetLang === "en" ? "en" : "zh-TW";
+  if ((lang === "zh-TW" || !needTranslation) && DICT[word]) return DICT[word];
   if (dictCache.has(word)) {
     const cached = dictCache.get(word);
     if (!cached) return null;
-    if (!needTranslation || cached.hasMeaning) return [cached.reading, cached.meaning];
+    if (!needTranslation) return [cached.reading, cached.en];
+    if (lang === "en") return [cached.reading, cached.en];
+    if (cached.hasMeaning) return [cached.reading, cached.meaning];
     let zh = "";
     try {
       if (cached.en) {
@@ -152,7 +155,7 @@ async function lookupWord(word, needTranslation = true) {
     }
     const reading = hit.japanese?.[0]?.reading || "";
     const en = hit.senses?.[0]?.english_definitions?.slice(0, 3).join("; ") || "";
-    if (!needTranslation) {
+    if (!needTranslation || lang === "en") {
       setCache(dictCache, word, { reading, en, meaning: en, hasMeaning: false });
       return [reading, en];
     }
@@ -353,8 +356,13 @@ function renderSubtitle(text) {
     if (history.length > 200) { history.splice(0, history.length - 200); if (loopIdx >= 0) loopIdx -= 1; }
     histIdx = history.length - 1;
   }
-  zhEl.textContent = "翻譯中…";
-  translateZh(text).then((zh) => { if (lastText === text) zhEl.textContent = zh || "（無翻譯）"; });
+  const lang = settings.targetLang === "en" ? "en" : "zh-TW";
+  zhEl.textContent = lang === "en" ? "Translating..." : "翻譯中…";
+  translateSub(text, lang).then((tr) => {
+    if (lastText === text && settings.targetLang === lang) {
+      zhEl.textContent = tr || (lang === "en" ? "(No translation)" : "（無翻譯）");
+    }
+  });
 }
 
 function seekHistory(dir) {
@@ -366,14 +374,15 @@ function seekHistory(dir) {
   document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
 }
 
-async function translateZh(text) {
-  if (zhCache.has(text)) return zhCache.get(text);
+async function translateSub(text, lang = "zh-TW") {
+  const key = `${lang}|${text}`;
+  if (zhCache.has(key)) return zhCache.get(key);
   try {
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|zh-TW`);
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|${lang}`);
     const d = await r.json();
-    setCache(zhCache, text, d?.responseData?.translatedText || "");
-  } catch { setCache(zhCache, text, ""); }
-  return zhCache.get(text);
+    setCache(zhCache, key, d?.responseData?.translatedText || "");
+  } catch { setCache(zhCache, key, ""); }
+  return zhCache.get(key);
 }
 
 function currentSubtitle() {

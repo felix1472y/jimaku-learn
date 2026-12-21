@@ -1,4 +1,4 @@
-const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
+const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28, targetLang: "zh-TW" };
 chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
   const s = { ...DEFAULTS, ...settings };
   for (const key of ["furigana", "zh", "zhBlur", "controls"]) {
@@ -6,6 +6,9 @@ chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
     el.checked = s[key];
     el.onchange = () => { s[key] = el.checked; chrome.storage.local.set({ settings: s }); };
   }
+  const lang = document.getElementById("set-targetLang");
+  lang.value = s.targetLang === "en" ? "en" : "zh-TW";
+  lang.onchange = () => { s.targetLang = lang.value; chrome.storage.local.set({ settings: s }); };
   const fs = document.getElementById("set-fontSize");
   fs.value = s.fontSize;
   document.getElementById("fontSize-val").textContent = s.fontSize + "px";
@@ -41,6 +44,15 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   };
 });
 
+function speakJa(text) {
+  if (!text || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ja-JP";
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
 // SRS 複習：間隔 1/3/7/14/30 天
 const INTERVALS = [1, 3, 7, 14, 30];
 chrome.storage.local.get({ saved: [] }, ({ saved }) => {
@@ -49,6 +61,7 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   const dueCountEl = document.getElementById("due-count");
   let idx = 0;
   const wordEl = document.getElementById("review-word");
+  const speakBtn = document.getElementById("review-speak");
   const showBtn = document.getElementById("review-show");
   const againBtn = document.getElementById("review-again");
   const goodBtn = document.getElementById("review-good");
@@ -62,12 +75,13 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
     againBtn.style.display = goodBtn.style.display = "none";
     if (!cur) {
       wordEl.textContent = "複習完了 🎉";
-      showBtn.style.display = "none";
+      speakBtn.style.display = showBtn.style.display = "none";
       return;
     }
     wordEl.textContent = cur.word;
-    showBtn.style.display = "";
+    speakBtn.style.display = showBtn.style.display = "";
   }
+  speakBtn.onclick = () => speakJa(due[idx]?.word);
   showBtn.onclick = () => {
     const cur = due[idx];
     if (!cur) return;

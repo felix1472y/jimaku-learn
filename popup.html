@@ -17,6 +17,7 @@ button{background:#e50914;color:#fff;border:none;border-radius:6px;padding:6px 1
 <div class="meaning" id="review-meaning"></div>
 <div class="sentence" id="review-sentence"></div>
 <div style="margin-top:10px;display:flex;gap:8px">
+<button id="review-speak" style="display:none;background:#333">🔊 發音</button>
 <button id="review-show">顯示答案</button>
 <button id="review-again" style="display:none;background:#555">忘了</button>
 <button id="review-good" style="display:none;background:#2e7d32">記得</button>
@@ -25,9 +26,10 @@ button{background:#e50914;color:#fff;border:none;border-radius:6px;padding:6px 1
 <h1>設定</h1>
 <div class="item">
 <label><input type="checkbox" id="set-furigana"> 漢字假名注音</label><br>
-<label><input type="checkbox" id="set-zh"> 中文字幕</label><br>
-<label><input type="checkbox" id="set-zhBlur"> 中文字幕模糊（移過去顯示）</label><br>
+<label><input type="checkbox" id="set-zh"> 翻譯字幕</label><br>
+<label><input type="checkbox" id="set-zhBlur"> 翻譯字幕模糊（移過去顯示）</label><br>
 <label><input type="checkbox" id="set-controls"> 上一句／下一句按鈕</label><br>
+<label>翻譯語言 <select id="set-targetLang" style="background:#222;color:#fff;border:1px solid #333;border-radius:4px;padding:2px 4px"><option value="zh-TW">繁體中文</option><option value="en">English</option></select></label><br>
 <label>字幕大小 <input type="range" id="set-fontSize" min="20" max="40" step="2"> <span id="fontSize-val"></span></label>
 </div>
 <h1>AI 文法解析（選填）</h1>
