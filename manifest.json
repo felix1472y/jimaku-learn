@@ -27,5 +27,15 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "jimaku-learn 已存單字"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "page.js"
+      ],
+      "matches": [
+        "https://www.netflix.com/*"
+      ]
+    }
+  ]
 }

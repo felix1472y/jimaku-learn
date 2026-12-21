@@ -166,16 +166,7 @@ function seekHistory(dir) {
   if (target < 0 || target >= history.length) return;
   histIdx = target;
   const ms = Math.max(0, Math.floor(history[histIdx].time * 1000));
-  const script = document.createElement("script");
-  script.textContent = `(() => {
-    try {
-      const api = window.netflix.appContext.state.playerApp.getAPI().videoPlayer;
-      const id = api.getAllPlayerSessionIds()[0];
-      api.getVideoPlayerBySessionId(id).seek(${ms});
-    } catch (e) { console.warn("[jimaku-learn] seek failed", e); }
-  })();`;
-  document.documentElement.appendChild(script);
-  script.remove();
+  document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
 }
 
 async function translateZh(text) {
@@ -200,5 +191,10 @@ setInterval(() => {
     renderSubtitle(text);
   }
 }, 300);
+
+const pageScript = document.createElement("script");
+pageScript.src = chrome.runtime.getURL("page.js");
+document.documentElement.appendChild(pageScript);
+pageScript.onload = () => pageScript.remove();
 
 console.log("[jimaku-learn] loaded");
