@@ -12,7 +12,7 @@
   padding: 8px 18px;
   border-radius: 8px;
   display: none;
-  pointer-events: auto;
+  pointer-events: none;
   user-select: none;
   cursor: move;
 }
@@ -113,4 +113,8 @@
 
 #jimaku-zh:hover {
   filter: none !important;
+}
+
+.jimaku-token, #jimaku-zh, #jimaku-controls button {
+  pointer-events: auto;
 }
