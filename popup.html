@@ -10,6 +10,14 @@ h1{font-size:16px;margin:0 0 10px}
 button{background:#e50914;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer}
 </style></head>
 <body>
+<h1>設定</h1>
+<div class="item">
+<label><input type="checkbox" id="set-furigana"> 漢字假名注音</label><br>
+<label><input type="checkbox" id="set-zh"> 中文字幕</label><br>
+<label><input type="checkbox" id="set-zhBlur"> 中文字幕模糊（移過去顯示）</label><br>
+<label><input type="checkbox" id="set-controls"> 上一句／下一句按鈕</label><br>
+<label>字幕大小 <input type="range" id="set-fontSize" min="20" max="40" step="2"> <span id="fontSize-val"></span></label>
+</div>
 <h1>已存單字 <span id="count"></span></h1>
 <div id="list"></div>
 <button id="export">匯出 CSV（Anki）</button>

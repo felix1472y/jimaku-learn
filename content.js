@@ -36,7 +36,20 @@ const DICT = {
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 let overlay, popup, tokensEl, zhEl, lastText = "";
 const history = []; // {text, time}
-let histIdx = -1, showZh = false, zhCache = {}, dictCache = {};
+let histIdx = -1, zhCache = {}, dictCache = {};
+const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
+let settings = { ...DEFAULTS };
+chrome.storage.local.get({ settings: DEFAULTS }, ({ settings: s }) => { settings = { ...DEFAULTS, ...s }; applySettings(); });
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.settings) { settings = { ...DEFAULTS, ...changes.settings.newValue }; applySettings(); if (lastText) renderSubtitle(lastText); }
+});
+function applySettings() {
+  if (!overlay) return;
+  overlay.style.fontSize = settings.fontSize + "px";
+  zhEl.style.display = settings.zh ? "block" : "none";
+  zhEl.style.filter = settings.zhBlur ? "" : "none";
+  overlay.querySelector("#jimaku-controls").style.display = settings.controls ? "flex" : "none";
+}
 
 function ensureOverlay() {
   if (overlay && document.body.contains(overlay)) return;
@@ -50,9 +63,10 @@ function ensureOverlay() {
   document.body.appendChild(popup);
   tokensEl = overlay.querySelector("#jimaku-tokens");
   zhEl = overlay.querySelector("#jimaku-zh");
-  zhEl.addEventListener("mouseenter", () => { zhEl.style.filter = "none"; });
-  zhEl.addEventListener("mouseleave", () => { zhEl.style.filter = ""; });
+  zhEl.addEventListener("mouseenter", () => { if (settings.zhBlur) zhEl.style.filter = "none"; });
+  zhEl.addEventListener("mouseleave", () => { zhEl.style.filter = settings.zhBlur ? "" : "none"; });
   makeDraggable(overlay, "overlayPos");
+  applySettings();
   overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
 }
@@ -155,7 +169,7 @@ function renderSubtitle(text) {
     if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
       span.className = "jimaku-token";
       span.onclick = () => showPopup(segment, text);
-      if (/\p{Script=Han}/u.test(segment)) {
+      if (settings.furigana && /\p{Script=Han}/u.test(segment)) {
         lookupReading(segment).then((entry) => {
           if (entry?.[0] && entry[0] !== segment && span.isConnected) {
             span.innerHTML = "";
