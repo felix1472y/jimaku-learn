@@ -153,7 +153,10 @@ function renderSubtitle(text) {
   if (!text) { popup.style.display = "none"; return; }
   const video = document.querySelector("video");
   const time = video ? video.currentTime : 0;
-  if (!history.length || history[history.length - 1].text !== text) {
+  const existing = history.findIndex((h, i) => Math.abs(i - histIdx) <= 1 && h.text === text);
+  if (existing >= 0) {
+    histIdx = existing;
+  } else if (!history.length || history[history.length - 1].text !== text) {
     history.push({ text, time });
     histIdx = history.length - 1;
   }
