@@ -112,5 +112,5 @@
 }
 
 #jimaku-zh:hover {
-  filter: none;
+  filter: none !important;
 }

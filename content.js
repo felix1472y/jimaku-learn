@@ -50,6 +50,8 @@ function ensureOverlay() {
   document.body.appendChild(popup);
   tokensEl = overlay.querySelector("#jimaku-tokens");
   zhEl = overlay.querySelector("#jimaku-zh");
+  zhEl.addEventListener("mouseenter", () => { zhEl.style.filter = "none"; });
+  zhEl.addEventListener("mouseleave", () => { zhEl.style.filter = ""; });
   makeDraggable(overlay, "overlayPos");
   overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
