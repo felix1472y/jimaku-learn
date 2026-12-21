@@ -107,6 +107,15 @@ async function lookupWord(word) {
   } catch { return null; }
 }
 
+async function lookupReading(word) {
+  const candidates = [word, word.replace(/[\u3040-\u309f]+$/, ""), ...word.match(/\p{Script=Han}/gu) || []];
+  for (const c of [...new Set(candidates)].filter(Boolean)) {
+    const entry = await lookupWord(c);
+    if (entry?.[0]) return entry;
+  }
+  return null;
+}
+
 async function showPopup(word, sentence) {
   popup.innerHTML = "";
   const title = document.createElement("div");
@@ -147,7 +156,7 @@ function renderSubtitle(text) {
       span.className = "jimaku-token";
       span.onclick = () => showPopup(segment, text);
       if (/\p{Script=Han}/u.test(segment)) {
-        lookupWord(segment).then((entry) => {
+        lookupReading(segment).then((entry) => {
           if (entry?.[0] && entry[0] !== segment && span.isConnected) {
             span.innerHTML = "";
             const ruby = document.createElement("ruby");
