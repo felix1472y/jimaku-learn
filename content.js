@@ -165,8 +165,17 @@ function seekHistory(dir) {
   const target = histIdx + dir;
   if (target < 0 || target >= history.length) return;
   histIdx = target;
-  const video = document.querySelector("video");
-  if (video) video.currentTime = history[histIdx].time;
+  const ms = Math.max(0, Math.floor(history[histIdx].time * 1000));
+  const script = document.createElement("script");
+  script.textContent = `(() => {
+    try {
+      const api = window.netflix.appContext.state.playerApp.getAPI().videoPlayer;
+      const id = api.getAllPlayerSessionIds()[0];
+      api.getVideoPlayerBySessionId(id).seek(${ms});
+    } catch (e) { console.warn("[jimaku-learn] seek failed", e); }
+  })();`;
+  document.documentElement.appendChild(script);
+  script.remove();
 }
 
 async function translateZh(text) {
