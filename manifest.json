@@ -2,19 +2,21 @@
   "manifest_version": 3,
   "name": "jimaku-learn",
   "version": "0.2.0",
-  "description": "Netflix 日文字幕學習：點詞查中文、一鍵存單字",
+  "description": "Netflix／YouTube 日文字幕學習：點詞查中文、一鍵存單字",
   "permissions": [
     "storage"
   ],
   "host_permissions": [
     "https://www.netflix.com/*",
     "https://api.mymemory.translated.net/*",
-    "https://jisho.org/*"
+    "https://jisho.org/*",
+    "https://www.youtube.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "https://www.netflix.com/watch/*"
+        "https://www.netflix.com/watch/*",
+        "https://www.youtube.com/watch*"
       ],
       "js": [
         "content.js"
