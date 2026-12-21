@@ -36,7 +36,7 @@ const DICT = {
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 let overlay, popup, bar, zhEl, lastText = "";
 const history = []; // {text, time}
-let histIdx = -1, showZh = false, zhCache = {};
+let histIdx = -1, showZh = false, zhCache = {}, dictCache = {};
 
 function ensureOverlay() {
   if (overlay && document.body.contains(overlay)) return;
@@ -89,14 +89,38 @@ function makeDraggable(el, key) {
   });
 }
 
-function showPopup(word, sentence) {
-  const entry = DICT[word];
+async function lookupWord(word) {
+  if (DICT[word]) return DICT[word];
+  if (dictCache[word]) return dictCache[word];
+  try {
+    const r = await fetch(`https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`);
+    const d = await r.json();
+    const hit = (d.data || []).find((e) => e.japanese?.some((j) => j.word === word || j.reading === word)) || d.data?.[0];
+    if (!hit) return null;
+    const reading = hit.japanese?.[0]?.reading || "";
+    const en = hit.senses?.[0]?.english_definitions?.slice(0, 3).join("; ") || "";
+    let zh = "";
+    try {
+      const tr = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(en)}&langpair=en|zh-TW`);
+      zh = (await tr.json())?.responseData?.translatedText || "";
+    } catch {}
+    dictCache[word] = [reading, zh ? `${zh}（${en}）` : en];
+    return dictCache[word];
+  } catch { return null; }
+}
+
+async function showPopup(word, sentence) {
   popup.innerHTML = "";
   const title = document.createElement("div");
   title.className = "jimaku-word";
-  title.textContent = entry ? `${word}　${entry[0]}` : word;
+  title.textContent = word;
   const meaning = document.createElement("div");
   meaning.className = "jimaku-meaning";
+  meaning.textContent = "查詢中…";
+  popup.append(title, meaning);
+  popup.style.display = "block";
+  const entry = await lookupWord(word);
+  title.textContent = entry ? `${word}　${entry[0]}` : word;
   meaning.textContent = entry ? entry[1] : "（字典還沒有這個詞）";
   const btn = document.createElement("button");
   btn.className = "jimaku-save";
