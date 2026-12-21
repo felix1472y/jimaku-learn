@@ -84,3 +84,9 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   goodBtn.onclick = () => grade(true);
   render();
 });
+
+chrome.storage.local.get({ apiKey: "" }, ({ apiKey }) => {
+  const el = document.getElementById("api-key");
+  el.value = apiKey;
+  el.onchange = () => chrome.storage.local.set({ apiKey: el.value.trim() });
+});

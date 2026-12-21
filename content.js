@@ -59,7 +59,7 @@ function ensureOverlay() {
   if (overlay && document.body.contains(overlay)) return;
   overlay = document.createElement("div");
   overlay.id = "jimaku-overlay";
-  overlay.innerHTML = '<div id="jimaku-tokens"></div><div id="jimaku-zh"></div><div id="jimaku-controls"><button id="jimaku-prev">← 上一句</button><button id="jimaku-next">下一句 →</button></div>';
+  overlay.innerHTML = '<div id="jimaku-tokens"></div><div id="jimaku-zh"></div><div id="jimaku-controls"><button id="jimaku-prev">← 上一句</button><button id="jimaku-next">下一句 →</button><button id="jimaku-grammar">文法</button></div>';
   document.body.appendChild(overlay);
   popup = document.createElement("div");
   popup.id = "jimaku-popup";
@@ -82,6 +82,7 @@ function ensureOverlay() {
   applySettings();
   overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
+  overlay.querySelector("#jimaku-grammar").onclick = () => showGrammar(lastText);
 }
 
 function makeDraggable(el, key) {
@@ -178,6 +179,78 @@ async function showPopup(word, sentence) {
   popup.style.display = "block";
 }
 
+
+const PARTICLES = {
+  "は": "主題助詞：提示話題「至於…」", "が": "主詞助詞：標示動作主體",
+  "を": "受詞助詞：標示動作對象", "へ": "方向助詞：往、到",
+  "に": "格助詞：在／到／給／時間點", "で": "格助詞：在（場所）／用（手段）",
+  "と": "並列／引用：和／的話", "も": "也、都", "の": "所有／修飾：的",
+  "から": "從、因為", "まで": "到…為止", "より": "比…更（比較）",
+  "か": "疑問", "ね": "確認語氣：呢", "よ": "強調語氣：喔",
+  "けど": "轉折：雖然…但是", "のに": "明明…卻", "ながら": "一邊…一邊…",
+  "たら": "假定：如果…的話", "れば": "假定：如果…", "なら": "假定：如果是…",
+  "て": "て形連接", "たい": "想要做…", "ない": "否定",
+  "つもり": "打算…", "はず": "應該…（推測）", "かもしれない": "也許…",
+  "なければならない": "必須…", "てもいい": "可以…", "てはいけない": "不可以…",
+  "てしまう": "…完了／不小心…", "ている": "正在…／狀態持續",
+  "てくる": "…而來", "ていく": "…而去", "てあげる": "為別人做…",
+  "てくれる": "別人為我做…", "てもらう": "請別人為我做…",
+};
+
+function analyzeGrammar(text) {
+  const notes = [];
+  for (const [p, desc] of Object.entries(PARTICLES)) {
+    if (text.includes(p)) notes.push(`「${p}」${desc}`);
+  }
+  if (/ました|でした/.test(text)) notes.push("過去禮貌形：ました／でした");
+  else if (/ます|です/.test(text)) notes.push("禮貌形：ます／です");
+  if (/だろう|でしょう/.test(text)) notes.push("推測：だろう／でしょう（大概…吧）");
+  if (/う$|よう$/.test(text.replace(/[。！？!?]$/, ""))) notes.push("意向形：…吧／打算…");
+  return notes;
+}
+
+async function showGrammar(text) {
+  if (!text) return;
+  document.querySelector("video")?.pause();
+  popup.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "jimaku-word";
+  title.textContent = text;
+  const body = document.createElement("div");
+  body.className = "jimaku-meaning";
+  body.style.whiteSpace = "pre-line";
+  const notes = analyzeGrammar(text);
+  body.textContent = notes.length ? notes.join("\n") : "（未辨識到常見文型）";
+  popup.append(title, body);
+  popup.style.display = "block";
+  const { apiKey } = await chrome.storage.local.get({ apiKey: "" });
+  if (!apiKey) return;
+  const aiBtn = document.createElement("button");
+  aiBtn.className = "jimaku-save";
+  aiBtn.textContent = "AI 詳細解析";
+  aiBtn.onclick = async () => {
+    aiBtn.textContent = "解析中…";
+    aiBtn.disabled = true;
+    try {
+      const r = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [{ role: "user", content: `用繁體中文解析這句日文的文法：助詞作用、動詞活用與原形、文型、整句翻譯。簡潔條列。\n\n${text}` }],
+        }),
+      });
+      const d = await r.json();
+      body.textContent = d.choices?.[0]?.message?.content || "（AI 解析失敗）";
+      aiBtn.remove();
+    } catch {
+      aiBtn.textContent = "AI 解析失敗，重試";
+      aiBtn.disabled = false;
+    }
+  };
+  popup.appendChild(aiBtn);
+}
+
 function renderSubtitle(text) {
   ensureOverlay();
   tokensEl.innerHTML = "";
@@ -270,6 +343,7 @@ document.addEventListener("keydown", (e) => {
   if (key === "a") seekHistory(-1);
   else if (key === "d") seekHistory(1);
   else if (key === "s") seekHistory(0);
+  else if (key === "g") showGrammar(lastText);
   else if (key === "l") {
     loopOn = !loopOn;
     loopIdx = histIdx;

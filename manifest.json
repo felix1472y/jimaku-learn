@@ -9,7 +9,8 @@
   "host_permissions": [
     "https://www.netflix.com/*",
     "https://api.mymemory.translated.net/*",
-    "https://jisho.org/*"
+    "https://jisho.org/*",
+    "https://api.openai.com/*"
   ],
   "content_scripts": [
     {
