@@ -37,7 +37,15 @@ const DICT = {
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 let overlay, popup, tokensEl, zhEl, lastText = "";
 const history = []; // {text, time}
-let histIdx = -1, zhCache = {}, dictCache = {}, loopOn = false, loopIdx = -1, lastLoopSeek = 0;
+const CACHE_MAX = 500;
+const zhCache = new Map();
+const dictCache = new Map();
+function setCache(map, key, val) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, val);
+  if (map.size > CACHE_MAX) map.delete(map.keys().next().value);
+}
+let histIdx = -1, popupHovered = false, loopOn = false, loopIdx = -1, lastLoopSeek = 0;
 const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
@@ -65,11 +73,13 @@ function ensureOverlay() {
   popup.id = "jimaku-popup";
   popup.style.display = "none";
   document.body.appendChild(popup);
+  popup.addEventListener("mouseenter", () => { popupHovered = true; });
   document.addEventListener("mousemove", (e) => {
-    if (popup.style.display !== "block") return;
+    if (popup.style.display !== "block" || !popupHovered) return;
     const r = popup.getBoundingClientRect();
     const pad = 30;
     if (e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) {
+      popupHovered = false;
       popup.style.display = "none";
       document.querySelector("video")?.play();
     }
@@ -115,31 +125,54 @@ function makeDraggable(el, key) {
   });
 }
 
-async function lookupWord(word) {
+async function lookupWord(word, needTranslation = true) {
   if (DICT[word]) return DICT[word];
-  if (dictCache[word]) return dictCache[word];
+  if (dictCache.has(word)) {
+    const cached = dictCache.get(word);
+    if (!cached) return null;
+    if (!needTranslation || cached.hasMeaning) return [cached.reading, cached.meaning];
+    let zh = "";
+    try {
+      if (cached.en) {
+        const tr = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(cached.en)}&langpair=en|zh-TW`);
+        zh = (await tr.json())?.responseData?.translatedText || "";
+      }
+    } catch {}
+    const meaning = zh ? `${zh}（${cached.en}）` : cached.en;
+    setCache(dictCache, word, { reading: cached.reading, en: cached.en, meaning, hasMeaning: true });
+    return [cached.reading, meaning];
+  }
   try {
     const r = await fetch(`https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`);
     const d = await r.json();
     const hit = (d.data || []).find((e) => e.japanese?.some((j) => j.word === word || j.reading === word)) || d.data?.[0];
-    if (!hit) return null;
+    if (!hit) {
+      setCache(dictCache, word, null);
+      return null;
+    }
     const reading = hit.japanese?.[0]?.reading || "";
     const en = hit.senses?.[0]?.english_definitions?.slice(0, 3).join("; ") || "";
+    if (!needTranslation) {
+      setCache(dictCache, word, { reading, en, meaning: en, hasMeaning: false });
+      return [reading, en];
+    }
     let zh = "";
     try {
-      const tr = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(en)}&langpair=en|zh-TW`);
-      zh = (await tr.json())?.responseData?.translatedText || "";
+      if (en) {
+        const tr = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(en)}&langpair=en|zh-TW`);
+        zh = (await tr.json())?.responseData?.translatedText || "";
+      }
     } catch {}
-    if (Object.keys(dictCache).length > 500) dictCache = {};
-    dictCache[word] = [reading, zh ? `${zh}（${en}）` : en];
-    return dictCache[word];
+    const meaning = zh ? `${zh}（${en}）` : en;
+    setCache(dictCache, word, { reading, en, meaning, hasMeaning: true });
+    return [reading, meaning];
   } catch { return null; }
 }
 
 async function lookupReading(word) {
   const candidates = [word, word.replace(/[\u3040-\u309f]+$/, ""), ...word.match(/\p{Script=Han}/gu) || []];
   for (const c of [...new Set(candidates)].filter(Boolean)) {
-    const entry = await lookupWord(c);
+    const entry = await lookupWord(c, false);
     if (entry?.[0]) return entry;
   }
   return null;
@@ -148,6 +181,7 @@ async function lookupReading(word) {
 let popupSeq = 0;
 async function showPopup(word, sentence) {
   const seq = ++popupSeq;
+  popupHovered = false;
   document.querySelector("video")?.pause();
   popup.innerHTML = "";
   const title = document.createElement("div");
@@ -158,24 +192,29 @@ async function showPopup(word, sentence) {
   meaning.textContent = "查詢中…";
   popup.append(title, meaning);
   popup.style.display = "block";
-  const entry = await lookupWord(word);
+  const entry = await lookupWord(word, true);
   if (seq !== popupSeq) return;
   title.textContent = entry ? `${word}　${entry[0]}` : word;
   meaning.textContent = entry ? entry[1] : "（字典還沒有這個詞）";
   const btn = document.createElement("button");
   btn.className = "jimaku-save";
-  btn.textContent = "＋ 存單字";
-  btn.onclick = () => {
-    chrome.storage.local.get({ saved: [] }, ({ saved }) => {
-      if (!saved.some((s) => s.word === word)) {
-        saved.push({ word, reading: entry?.[0] || "", meaning: entry?.[1] || "", sentence, at: Date.now() });
-        chrome.storage.local.set({ saved });
-      }
-      btn.textContent = "已存 ✓";
-      btn.disabled = true;
-    });
-  };
-  popup.append(title, meaning, btn);
+  if (savedWords.has(word)) {
+    btn.textContent = "已存 ✓";
+    btn.disabled = true;
+  } else {
+    btn.textContent = "＋ 存單字";
+    btn.onclick = () => {
+      chrome.storage.local.get({ saved: [] }, ({ saved }) => {
+        if (!saved.some((s) => s.word === word)) {
+          saved.push({ word, reading: entry?.[0] || "", meaning: entry?.[1] || "", sentence, at: Date.now() });
+          chrome.storage.local.set({ saved });
+        }
+        btn.textContent = "已存 ✓";
+        btn.disabled = true;
+      });
+    };
+  }
+  popup.append(btn);
   popup.style.display = "block";
 }
 
@@ -211,6 +250,8 @@ function analyzeGrammar(text) {
 
 async function showGrammar(text) {
   if (!text) return;
+  const seq = ++popupSeq;
+  popupHovered = false;
   document.querySelector("video")?.pause();
   popup.innerHTML = "";
   const title = document.createElement("div");
@@ -239,7 +280,7 @@ async function showGrammar(text) {
   popup.append(title, body);
   popup.style.display = "block";
   const { apiKey } = await chrome.storage.local.get({ apiKey: "" });
-  if (!apiKey) return;
+  if (!apiKey || seq !== popupSeq || popup.style.display !== "block") return;
   const aiBtn = document.createElement("button");
   aiBtn.className = "jimaku-save";
   aiBtn.textContent = "AI 詳細解析";
@@ -255,10 +296,19 @@ async function showGrammar(text) {
           messages: [{ role: "user", content: `用繁體中文解析這句日文的文法：助詞作用、動詞活用與原形、文型、整句翻譯。簡潔條列。\n\n${text}` }],
         }),
       });
-      const d = await r.json();
-      body.textContent = d.choices?.[0]?.message?.content || "（AI 解析失敗）";
+      const d = await r.json().catch(() => null);
+      if (seq !== popupSeq) return;
+      if (!r.ok) {
+        const errMsg = d?.error?.message || r.statusText || "未知錯誤";
+        body.textContent = `（AI 解析失敗 ${r.status}：${errMsg}）`;
+        aiBtn.textContent = "重試 AI 解析";
+        aiBtn.disabled = false;
+        return;
+      }
+      body.textContent = d?.choices?.[0]?.message?.content || "（AI 解析失敗）";
       aiBtn.remove();
     } catch {
+      if (seq !== popupSeq) return;
       aiBtn.textContent = "AI 解析失敗，重試";
       aiBtn.disabled = false;
     }
@@ -292,7 +342,7 @@ function renderSubtitle(text) {
     tokensEl.appendChild(span);
   }
   overlay.style.display = text ? "block" : "none";
-  if (!text) { popup.style.display = "none"; return; }
+  if (!text) { popupHovered = false; popup.style.display = "none"; return; }
   const video = document.querySelector("video");
   const time = video ? video.currentTime : 0;
   const existing = history.findIndex((h, i) => Math.abs(i - histIdx) <= 1 && h.text === text);
@@ -317,14 +367,13 @@ function seekHistory(dir) {
 }
 
 async function translateZh(text) {
-  if (zhCache[text]) return zhCache[text];
+  if (zhCache.has(text)) return zhCache.get(text);
   try {
     const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|zh-TW`);
     const d = await r.json();
-    if (Object.keys(zhCache).length > 500) zhCache = {};
-    zhCache[text] = d?.responseData?.translatedText || "";
-  } catch { zhCache[text] = ""; }
-  return zhCache[text];
+    setCache(zhCache, text, d?.responseData?.translatedText || "");
+  } catch { setCache(zhCache, text, ""); }
+  return zhCache.get(text);
 }
 
 function currentSubtitle() {
@@ -365,6 +414,7 @@ document.addEventListener("keydown", (e) => {
     if (overlay) overlay.style.outline = loopOn ? "2px solid #ffd966" : "none";
   }
   else if (key === "escape" && popup?.style.display === "block") {
+    popupHovered = false;
     popup.style.display = "none";
     document.querySelector("video")?.play();
   }

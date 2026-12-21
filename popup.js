@@ -32,10 +32,12 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   }
   document.getElementById("export").onclick = () => {
     const csv = saved.map((s) => [s.word, s.reading, s.meaning, s.sentence].map((v) => `"${(v || "").replaceAll('"', '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = url;
     a.download = "jimaku-words.csv";
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 });
 
@@ -44,13 +46,15 @@ const INTERVALS = [1, 3, 7, 14, 30];
 chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   const now = Date.now();
   const due = saved.filter((s) => !s.due || s.due <= now);
-  document.getElementById("due-count").textContent = due.length ? `(${due.length} 到期)` : "";
+  const dueCountEl = document.getElementById("due-count");
   let idx = 0;
   const wordEl = document.getElementById("review-word");
   const showBtn = document.getElementById("review-show");
   const againBtn = document.getElementById("review-again");
   const goodBtn = document.getElementById("review-good");
   function render() {
+    const remaining = Math.max(0, due.length - idx);
+    dueCountEl.textContent = remaining ? `(${remaining} 到期)` : "";
     const cur = due[idx];
     document.getElementById("review-reading").textContent = "";
     document.getElementById("review-meaning").textContent = "";
@@ -66,6 +70,7 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   }
   showBtn.onclick = () => {
     const cur = due[idx];
+    if (!cur) return;
     document.getElementById("review-reading").textContent = cur.reading || "";
     document.getElementById("review-meaning").textContent = cur.meaning || "";
     showBtn.style.display = "none";
@@ -74,9 +79,11 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   function grade(remembered) {
     const cur = due[idx];
     const item = saved.find((s) => s.word === cur.word);
-    item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
-    item.due = Date.now() + INTERVALS[item.level] * 86400000;
-    chrome.storage.local.set({ saved });
+    if (item) {
+      item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
+      item.due = Date.now() + INTERVALS[item.level] * 86400000;
+      chrome.storage.local.set({ saved });
+    }
     idx++;
     render();
   }
