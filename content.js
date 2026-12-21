@@ -168,7 +168,7 @@ function seekHistory(dir) {
   const target = histIdx + dir;
   if (target < 0 || target >= history.length) return;
   histIdx = target;
-  const ms = Math.max(0, Math.floor(history[histIdx].time * 1000));
+  const ms = Math.max(0, Math.floor((history[histIdx].time - 0.5) * 1000));
   document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
 }
 
