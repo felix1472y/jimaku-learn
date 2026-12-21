@@ -37,7 +37,7 @@ const DICT = {
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 let overlay, popup, tokensEl, zhEl, lastText = "";
 const history = []; // {text, time}
-let histIdx = -1, zhCache = {}, dictCache = {};
+let histIdx = -1, zhCache = {}, dictCache = {}, loopOn = false, loopIdx = -1;
 const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
@@ -240,6 +240,12 @@ function currentSubtitle() {
 
 setInterval(() => {
   const text = currentSubtitle();
+  if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text) {
+    histIdx = loopIdx;
+    const ms = Math.max(0, Math.floor((history[loopIdx].time - 0.5) * 1000));
+    document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
+    return;
+  }
   if (text !== lastText) {
     lastText = text;
     renderSubtitle(text);
@@ -257,6 +263,11 @@ document.addEventListener("keydown", (e) => {
   if (key === "a") seekHistory(-1);
   else if (key === "d") seekHistory(1);
   else if (key === "s") seekHistory(0);
+  else if (key === "l") {
+    loopOn = !loopOn;
+    loopIdx = histIdx;
+    if (overlay) overlay.style.outline = loopOn ? "2px solid #ffd966" : "none";
+  }
   else if (key === "escape" && popup?.style.display === "block") {
     popup.style.display = "none";
     document.querySelector("video")?.play();
