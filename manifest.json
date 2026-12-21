@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "jimaku-learn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Netflix 日文字幕學習：點詞查中文、一鍵存單字",
   "permissions": [
     "storage"
