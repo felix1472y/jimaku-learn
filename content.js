@@ -37,7 +37,7 @@ const DICT = {
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 let overlay, popup, tokensEl, zhEl, lastText = "";
 const history = []; // {text, time}
-let histIdx = -1, zhCache = {}, dictCache = {}, loopOn = false, loopIdx = -1;
+let histIdx = -1, zhCache = {}, dictCache = {}, loopOn = false, loopIdx = -1, lastLoopSeek = 0;
 const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28 };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
@@ -129,6 +129,7 @@ async function lookupWord(word) {
       const tr = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(en)}&langpair=en|zh-TW`);
       zh = (await tr.json())?.responseData?.translatedText || "";
     } catch {}
+    if (Object.keys(dictCache).length > 500) dictCache = {};
     dictCache[word] = [reading, zh ? `${zh}（${en}）` : en];
     return dictCache[word];
   } catch { return null; }
@@ -143,7 +144,9 @@ async function lookupReading(word) {
   return null;
 }
 
+let popupSeq = 0;
 async function showPopup(word, sentence) {
+  const seq = ++popupSeq;
   document.querySelector("video")?.pause();
   popup.innerHTML = "";
   const title = document.createElement("div");
@@ -155,6 +158,7 @@ async function showPopup(word, sentence) {
   popup.append(title, meaning);
   popup.style.display = "block";
   const entry = await lookupWord(word);
+  if (seq !== popupSeq) return;
   title.textContent = entry ? `${word}　${entry[0]}` : word;
   meaning.textContent = entry ? entry[1] : "（字典還沒有這個詞）";
   const btn = document.createElement("button");
@@ -208,6 +212,7 @@ function renderSubtitle(text) {
     histIdx = existing;
   } else if (!history.length || history[history.length - 1].text !== text) {
     history.push({ text, time });
+    if (history.length > 200) { history.splice(0, history.length - 200); if (loopIdx >= 0) loopIdx -= 1; }
     histIdx = history.length - 1;
   }
   zhEl.textContent = "翻譯中…";
@@ -228,6 +233,7 @@ async function translateZh(text) {
   try {
     const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|zh-TW`);
     const d = await r.json();
+    if (Object.keys(zhCache).length > 500) zhCache = {};
     zhCache[text] = d?.responseData?.translatedText || "";
   } catch { zhCache[text] = ""; }
   return zhCache[text];
@@ -240,7 +246,8 @@ function currentSubtitle() {
 
 setInterval(() => {
   const text = currentSubtitle();
-  if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text) {
+  if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text && Date.now() - lastLoopSeek > 1500) {
+    lastLoopSeek = Date.now();
     histIdx = loopIdx;
     const ms = Math.max(0, Math.floor((history[loopIdx].time - 0.5) * 1000));
     document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
@@ -258,7 +265,7 @@ document.documentElement.appendChild(pageScript);
 pageScript.onload = () => pageScript.remove();
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input, textarea")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea")) return;
   const key = e.key.toLowerCase();
   if (key === "a") seekHistory(-1);
   else if (key === "d") seekHistory(1);
