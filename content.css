@@ -77,23 +77,19 @@
   visibility: hidden !important;
 }
 
-#jimaku-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 4%;
-  transform: translateX(-50%);
-  z-index: 2147483646;
-  display: none;
-  align-items: center;
-  gap: 14px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 8px;
+#jimaku-overlay {
+  text-align: center;
   max-width: 90vw;
 }
 
-#jimaku-bar button {
+#jimaku-controls {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+#jimaku-controls button {
   background: rgba(255, 255, 255, 0.15);
   color: #fff;
   border: none;
@@ -104,7 +100,10 @@
 }
 
 #jimaku-zh {
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 500;
+  color: #ffd966;
+  margin-top: 4px;
   cursor: pointer;
   filter: blur(6px);
   transition: filter 0.2s;

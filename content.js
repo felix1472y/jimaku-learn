@@ -34,7 +34,7 @@ const DICT = {
 };
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-let overlay, popup, bar, zhEl, lastText = "";
+let overlay, popup, tokensEl, zhEl, lastText = "";
 const history = []; // {text, time}
 let histIdx = -1, showZh = false, zhCache = {}, dictCache = {};
 
@@ -42,21 +42,18 @@ function ensureOverlay() {
   if (overlay && document.body.contains(overlay)) return;
   overlay = document.createElement("div");
   overlay.id = "jimaku-overlay";
+  overlay.innerHTML = '<div id="jimaku-tokens"></div><div id="jimaku-zh"></div><div id="jimaku-controls"><button id="jimaku-prev">← 上一句</button><button id="jimaku-next">下一句 →</button></div>';
   document.body.appendChild(overlay);
   popup = document.createElement("div");
   popup.id = "jimaku-popup";
   popup.style.display = "none";
   document.body.appendChild(popup);
-  bar = document.createElement("div");
-  bar.id = "jimaku-bar";
-  bar.innerHTML = '<button id="jimaku-prev">← 上一句</button><span id="jimaku-zh"></span><button id="jimaku-next">下一句 →</button>';
-  document.body.appendChild(bar);
-  zhEl = bar.querySelector("#jimaku-zh");
+  tokensEl = overlay.querySelector("#jimaku-tokens");
+  zhEl = overlay.querySelector("#jimaku-zh");
   zhEl.onclick = () => { showZh = !showZh; zhEl.style.filter = showZh ? "none" : "blur(6px)"; };
   makeDraggable(overlay, "overlayPos");
-  makeDraggable(bar, "barPos");
-  bar.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
-  bar.querySelector("#jimaku-next").onclick = () => seekHistory(1);
+  overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
+  overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
 }
 
 function makeDraggable(el, key) {
@@ -141,7 +138,7 @@ async function showPopup(word, sentence) {
 
 function renderSubtitle(text) {
   ensureOverlay();
-  overlay.innerHTML = "";
+  tokensEl.innerHTML = "";
   for (const { segment } of segmenter.segment(text)) {
     const span = document.createElement("span");
     span.textContent = segment;
@@ -149,10 +146,9 @@ function renderSubtitle(text) {
       span.className = "jimaku-token";
       span.onclick = () => showPopup(segment, text);
     }
-    overlay.appendChild(span);
+    tokensEl.appendChild(span);
   }
   overlay.style.display = text ? "block" : "none";
-  bar.style.display = text ? "flex" : "none";
   if (!text) { popup.style.display = "none"; return; }
   const video = document.querySelector("video");
   const time = video ? video.currentTime : 0;
