@@ -146,6 +146,19 @@ function renderSubtitle(text) {
     if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
       span.className = "jimaku-token";
       span.onclick = () => showPopup(segment, text);
+      if (/\p{Script=Han}/u.test(segment)) {
+        lookupWord(segment).then((entry) => {
+          if (entry?.[0] && entry[0] !== segment && span.isConnected) {
+            span.innerHTML = "";
+            const ruby = document.createElement("ruby");
+            ruby.textContent = segment;
+            const rt = document.createElement("rt");
+            rt.textContent = entry[0];
+            ruby.appendChild(rt);
+            span.appendChild(ruby);
+          }
+        });
+      }
     }
     tokensEl.appendChild(span);
   }

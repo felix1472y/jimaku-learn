@@ -118,3 +118,9 @@
 .jimaku-token, #jimaku-zh, #jimaku-controls button {
   pointer-events: auto;
 }
+
+#jimaku-tokens rt {
+  font-size: 12px;
+  font-weight: 500;
+  color: #ffd966;
+}
