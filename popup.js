@@ -19,7 +19,10 @@ chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
   };
 });
 
-const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const dayKey = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; 
+};
 chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   function renderStats() {
     const today = dayKey();
@@ -54,17 +57,17 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-function speakJa(text) {
-  if (!text || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "ja-JP";
-  u.rate = 0.9;
-  speechSynthesis.speak(u);
-}
+  function speakJa(text) {
+    if (!text || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP";
+    u.rate = 0.9;
+    speechSynthesis.speak(u);
+  }
 
-// SRS 複習：間隔 1/3/7/14/30 天
-const INTERVALS = [1, 3, 7, 14, 30];
+  // SRS 複習：間隔 1/3/7/14/30 天
+  const INTERVALS = [1, 3, 7, 14, 30];
   const now = Date.now();
   const due = saved.filter((s) => !s.due || s.due <= now);
   const dueCountEl = document.getElementById("due-count");
@@ -105,13 +108,16 @@ const INTERVALS = [1, 3, 7, 14, 30];
     if (item) {
       item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
       item.due = Date.now() + INTERVALS[item.level] * 86400000;
+      const today = dayKey();
+      stats[today] = (stats[today] || 0) + 1;
+      const cutoff = Date.now() - 365 * 86400000;
+      for (const k of Object.keys(stats)) {
+        const [y, m, dd] = k.split("-").map(Number);
+        if (new Date(y, m - 1, dd) < cutoff) delete stats[k];
+      }
+      chrome.storage.local.set({ saved, stats });
+      renderStats();
     }
-    const today = dayKey();
-    stats[today] = (stats[today] || 0) + 1;
-    const cutoff = Date.now() - 365 * 86400000;
-    for (const k of Object.keys(stats)) { const [y, m, dd] = k.split("-").map(Number); if (new Date(y, m - 1, dd) < cutoff) delete stats[k]; }
-    chrome.storage.local.set({ saved, stats });
-    renderStats();
     idx++;
     render();
   }
