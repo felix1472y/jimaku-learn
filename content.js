@@ -45,7 +45,11 @@ function setCache(map, key, val) {
   map.set(key, val);
   if (map.size > CACHE_MAX) map.delete(map.keys().next().value);
 }
-let histIdx = -1, popupHovered = false, loopOn = false, loopIdx = -1, lastLoopSeek = 0;
+let histIdx = -1, popupHovered = false, loopOn = false, shadowOn = false, loopIdx = -1, lastLoopSeek = 0;
+function updateOverlayOutline() {
+  if (!overlay) return;
+  overlay.style.outline = loopOn ? "2px solid #ffd966" : shadowOn ? "2px solid #4fc3f7" : "none";
+}
 const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28, targetLang: "zh-TW" };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
@@ -400,7 +404,15 @@ setInterval(() => {
     return;
   }
   if (text !== lastText) {
+    const prev = lastText;
     lastText = text;
+    if (shadowOn && prev && !loopOn) {
+      const v = document.querySelector("video");
+      if (v && !v.paused) {
+        v.pause();
+        if (!text) return;
+      }
+    }
     renderSubtitle(text);
   }
 }, 300);
@@ -420,7 +432,11 @@ document.addEventListener("keydown", (e) => {
   else if (key === "l") {
     loopOn = !loopOn;
     loopIdx = histIdx;
-    if (overlay) overlay.style.outline = loopOn ? "2px solid #ffd966" : "none";
+    updateOverlayOutline();
+  }
+  else if (key === "p") {
+    shadowOn = !shadowOn;
+    updateOverlayOutline();
   }
   else if (key === "escape" && popup?.style.display === "block") {
     popupHovered = false;
