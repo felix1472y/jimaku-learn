@@ -19,7 +19,18 @@ chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
   };
 });
 
-chrome.storage.local.get({ saved: [] }, ({ saved }) => {
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
+  function renderStats() {
+    const today = dayKey();
+    const savedToday = saved.filter((x) => x.at && dayKey(x.at) === today).length;
+    const active = new Set([...saved.filter((x) => x.at).map((x) => dayKey(x.at)), ...Object.keys(stats)]);
+    let streak = 0; const d = new Date();
+    if (!active.has(dayKey(d))) d.setDate(d.getDate() - 1);
+    while (active.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+    document.getElementById("stats").textContent = `今日存詞 ${savedToday} ・ 今日複習 ${stats[today] || 0} ・ 連續 ${streak} 天`;
+  }
+  renderStats();
   document.getElementById("count").textContent = `(${saved.length})`;
   const list = document.getElementById("list");
   if (!saved.length) list.innerHTML = '<div class="empty">還沒有存單字，看劇時點字幕裡的詞存下來。</div>';
@@ -42,7 +53,6 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-});
 
 function speakJa(text) {
   if (!text || !window.speechSynthesis) return;
@@ -55,7 +65,6 @@ function speakJa(text) {
 
 // SRS 複習：間隔 1/3/7/14/30 天
 const INTERVALS = [1, 3, 7, 14, 30];
-chrome.storage.local.get({ saved: [] }, ({ saved }) => {
   const now = Date.now();
   const due = saved.filter((s) => !s.due || s.due <= now);
   const dueCountEl = document.getElementById("due-count");
@@ -96,8 +105,13 @@ chrome.storage.local.get({ saved: [] }, ({ saved }) => {
     if (item) {
       item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
       item.due = Date.now() + INTERVALS[item.level] * 86400000;
-      chrome.storage.local.set({ saved });
     }
+    const today = dayKey();
+    stats[today] = (stats[today] || 0) + 1;
+    const cutoff = Date.now() - 365 * 86400000;
+    for (const k of Object.keys(stats)) { const [y, m, dd] = k.split("-").map(Number); if (new Date(y, m - 1, dd) < cutoff) delete stats[k]; }
+    chrome.storage.local.set({ saved, stats });
+    renderStats();
     idx++;
     render();
   }
