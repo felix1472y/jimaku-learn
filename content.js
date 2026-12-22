@@ -35,7 +35,7 @@ const DICT = {
 };
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-let overlay, popup, tokensEl, zhEl, lastText = "";
+let overlay, popup, tokensEl, zhEl, lastText = "", shownText = "", lastUrl = location.href;
 const history = []; // {text, time}
 const CACHE_MAX = 500;
 const zhCache = new Map();
@@ -96,12 +96,32 @@ function ensureOverlay() {
   applySettings();
   overlay.querySelector("#jimaku-prev").onclick = () => seekHistory(-1);
   overlay.querySelector("#jimaku-next").onclick = () => seekHistory(1);
-  overlay.querySelector("#jimaku-grammar").onclick = () => showGrammar(lastText);
+  overlay.querySelector("#jimaku-grammar").onclick = () => showGrammar(shownText);
+}
+
+function clampPos(el, left, top) {
+  const w = el.offsetWidth || 200;
+  const h = el.offsetHeight || 60;
+  const x = Math.min(Math.max(0, left), Math.max(0, window.innerWidth - w));
+  const y = Math.min(Math.max(0, top), Math.max(0, window.innerHeight - h));
+  return { left: x + "px", top: y + "px" };
 }
 
 function makeDraggable(el, key) {
   chrome.storage.local.get(key, (d) => {
-    if (d[key]) { el.style.left = d[key].left; el.style.top = d[key].top; el.style.bottom = "auto"; el.style.transform = "none"; }
+    if (d[key]) {
+      const pos = clampPos(el, parseFloat(d[key].left) || 0, parseFloat(d[key].top) || 0);
+      el.style.left = pos.left;
+      el.style.top = pos.top;
+      el.style.bottom = "auto";
+      el.style.transform = "none";
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (el.style.bottom !== "auto") return;
+    const pos = clampPos(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+    el.style.left = pos.left;
+    el.style.top = pos.top;
   });
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest("button")) return;
@@ -111,8 +131,9 @@ function makeDraggable(el, key) {
     const move = (ev) => {
       if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 5) return;
       moved = true;
-      el.style.left = rect.left + ev.clientX - startX + "px";
-      el.style.top = rect.top + ev.clientY - startY + "px";
+      const pos = clampPos(el, rect.left + ev.clientX - startX, rect.top + ev.clientY - startY);
+      el.style.left = pos.left;
+      el.style.top = pos.top;
       el.style.bottom = "auto";
       el.style.transform = "none";
     };
@@ -324,6 +345,7 @@ async function showGrammar(text) {
 }
 
 function renderSubtitle(text) {
+  shownText = text;
   ensureOverlay();
   tokensEl.innerHTML = "";
   for (const { segment } of segmenter.segment(text)) {
@@ -395,6 +417,20 @@ function currentSubtitle() {
 }
 
 setInterval(() => {
+  if (location.href !== lastUrl) {
+    lastUrl = location.href;
+    history.length = 0;
+    histIdx = -1;
+    loopIdx = -1;
+    loopOn = false;
+    shadowOn = false;
+    lastText = "";
+    shownText = "";
+    updateOverlayOutline();
+    if (overlay) overlay.style.display = "none";
+    if (popup) { popupHovered = false; popup.style.display = "none"; }
+  }
+  if (!location.pathname.startsWith("/watch/")) return;
   const text = currentSubtitle();
   if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text && Date.now() - lastLoopSeek > 1500) {
     lastLoopSeek = Date.now();
@@ -424,11 +460,12 @@ pageScript.onload = () => pageScript.remove();
 
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea")) return;
+  if (!location.pathname.startsWith("/watch/")) return;
   const key = e.key.toLowerCase();
   if (key === "a") seekHistory(-1);
   else if (key === "d") seekHistory(1);
   else if (key === "s") seekHistory(0);
-  else if (key === "g") showGrammar(lastText);
+  else if (key === "g") showGrammar(shownText);
   else if (key === "l") {
     loopOn = !loopOn;
     loopIdx = histIdx;

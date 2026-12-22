@@ -21,7 +21,7 @@ chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
 
 const dayKey = (t = Date.now()) => {
   const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; 
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   function renderStats() {
@@ -34,19 +34,41 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     document.getElementById("stats").textContent = `今日存詞 ${savedToday} ・ 今日複習 ${stats[today] || 0} ・ 連續 ${streak} 天`;
   }
   renderStats();
-  document.getElementById("count").textContent = `(${saved.length})`;
+
+  const countEl = document.getElementById("count");
   const list = document.getElementById("list");
-  if (!saved.length) list.innerHTML = '<div class="empty">還沒有存單字，看劇時點字幕裡的詞存下來。</div>';
-  for (const s of [...saved].reverse()) {
-    const div = document.createElement("div");
-    div.className = "item";
-    div.innerHTML = `<span class="word"></span> <span class="reading"></span><div class="meaning"></div><div class="sentence"></div>`;
-    div.querySelector(".word").textContent = s.word;
-    div.querySelector(".reading").textContent = s.reading;
-    div.querySelector(".meaning").textContent = s.meaning;
-    div.querySelector(".sentence").textContent = s.sentence;
-    list.appendChild(div);
+  function renderList() {
+    countEl.textContent = `(${saved.length})`;
+    list.innerHTML = "";
+    if (!saved.length) {
+      list.innerHTML = '<div class="empty">還沒有存單字，看劇時點字幕裡的詞存下來。</div>';
+      return;
+    }
+    for (const s of [...saved].reverse()) {
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><span class="word"></span> <span class="reading"></span></div><button class="del" style="background:#333;padding:3px 8px;font-size:12px">刪除</button></div><div class="meaning"></div><div class="sentence"></div>`;
+      div.querySelector(".word").textContent = s.word;
+      div.querySelector(".reading").textContent = s.reading;
+      div.querySelector(".meaning").textContent = s.meaning;
+      div.querySelector(".sentence").textContent = s.sentence;
+      div.querySelector(".del").onclick = () => {
+        const i = saved.findIndex((x) => x.word === s.word);
+        if (i >= 0) saved.splice(i, 1);
+        const di = due.findIndex((x) => x.word === s.word);
+        if (di >= 0) {
+          if (di < idx) idx--;
+          due.splice(di, 1);
+          render();
+        }
+        chrome.storage.local.set({ saved });
+        renderList();
+        renderStats();
+      };
+      list.appendChild(div);
+    }
   }
+
   document.getElementById("export").onclick = () => {
     const csv = saved.map((s) => [s.word, s.reading, s.meaning, s.sentence].map((v) => `"${(v || "").replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
@@ -123,6 +145,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   }
   againBtn.onclick = () => grade(false);
   goodBtn.onclick = () => grade(true);
+  renderList();
   render();
 });
 
