@@ -82,7 +82,8 @@
 
 #jimaku-overlay {
   text-align: center;
-  width: min(90vw, 900px);
+  width: fit-content;
+  max-width: min(90vw, 900px);
   box-sizing: border-box;
 }
 

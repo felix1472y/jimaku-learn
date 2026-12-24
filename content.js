@@ -371,6 +371,11 @@ function renderSubtitle(text) {
     tokensEl.appendChild(span);
   }
   overlay.style.display = text ? "block" : "none";
+  if (text && overlay.style.bottom === "auto") {
+    const pos = clampPos(overlay, parseFloat(overlay.style.left) || 0, parseFloat(overlay.style.top) || 0);
+    overlay.style.left = pos.left;
+    overlay.style.top = pos.top;
+  }
   if (!text) { popupHovered = false; popup.style.display = "none"; return; }
   const video = document.querySelector("video");
   const time = video ? video.currentTime : 0;
