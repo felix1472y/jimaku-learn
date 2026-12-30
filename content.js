@@ -40,11 +40,6 @@ const history = []; // {text, time}
 const CACHE_MAX = 500;
 const zhCache = new Map();
 const dictCache = new Map();
-function setCache(map, key, val) {
-  if (map.has(key)) map.delete(key);
-  map.set(key, val);
-  if (map.size > CACHE_MAX) map.delete(map.keys().next().value);
-}
 let histIdx = -1, popupHovered = false, loopOn = false, shadowOn = false, loopIdx = -1, lastLoopSeek = 0;
 function updateOverlayOutline() {
   if (!overlay) return;
@@ -101,9 +96,8 @@ function ensureOverlay() {
 function clampPos(el, left, top) {
   const w = el.offsetWidth || 200;
   const h = el.offsetHeight || 60;
-  const x = Math.min(Math.max(0, left), Math.max(0, window.innerWidth - w));
-  const y = Math.min(Math.max(0, top), Math.max(0, window.innerHeight - h));
-  return { left: x + "px", top: y + "px" };
+  const p = clampXY(left, top, w, h, window.innerWidth, window.innerHeight);
+  return { left: p.left + "px", top: p.top + "px" };
 }
 
 function makeDraggable(el, key) {
@@ -166,7 +160,7 @@ async function lookupWord(word, needTranslation = true) {
       }
     } catch {}
     const meaning = zh ? `${zh}（${cached.en}）` : cached.en;
-    setCache(dictCache, word, { reading: cached.reading, en: cached.en, meaning, hasMeaning: true });
+    setCache(dictCache, word, { reading: cached.reading, en: cached.en, meaning, hasMeaning: true }, CACHE_MAX);
     return [cached.reading, meaning];
   }
   try {
@@ -174,13 +168,13 @@ async function lookupWord(word, needTranslation = true) {
     const d = await r.json();
     const hit = (d.data || []).find((e) => e.japanese?.some((j) => j.word === word || j.reading === word)) || d.data?.[0];
     if (!hit) {
-      setCache(dictCache, word, null);
+      setCache(dictCache, word, null, CACHE_MAX);
       return null;
     }
     const reading = hit.japanese?.[0]?.reading || "";
     const en = hit.senses?.[0]?.english_definitions?.slice(0, 3).join("; ") || "";
     if (!needTranslation || lang === "en") {
-      setCache(dictCache, word, { reading, en, meaning: en, hasMeaning: false });
+      setCache(dictCache, word, { reading, en, meaning: en, hasMeaning: false }, CACHE_MAX);
       return [reading, en];
     }
     let zh = "";
@@ -191,14 +185,13 @@ async function lookupWord(word, needTranslation = true) {
       }
     } catch {}
     const meaning = zh ? `${zh}（${en}）` : en;
-    setCache(dictCache, word, { reading, en, meaning, hasMeaning: true });
+    setCache(dictCache, word, { reading, en, meaning, hasMeaning: true }, CACHE_MAX);
     return [reading, meaning];
   } catch { return null; }
 }
 
 async function lookupReading(word) {
-  const candidates = [word, word.replace(/[\u3040-\u309f]+$/, ""), ...word.match(/\p{Script=Han}/gu) || []];
-  for (const c of [...new Set(candidates)].filter(Boolean)) {
+  for (const c of readingCandidates(word)) {
     const entry = await lookupWord(c, false);
     if (entry?.[0]) return entry;
   }
@@ -350,10 +343,10 @@ function renderSubtitle(text) {
   for (const { segment } of segmenter.segment(text)) {
     const span = document.createElement("span");
     span.textContent = segment;
-    if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
+    if (isJapaneseToken(segment)) {
       span.className = "jimaku-token" + (savedWords.has(segment) ? " jimaku-saved" : "");
       span.onclick = () => showPopup(segment, text);
-      if (settings.furigana && /\p{Script=Han}/u.test(segment)) {
+      if (settings.furigana && hasKanji(segment)) {
         lookupReading(segment).then((entry) => {
           if (entry?.[0] && entry[0] !== segment && span.isConnected) {
             span.innerHTML = "";
@@ -378,14 +371,7 @@ function renderSubtitle(text) {
   if (!text) { popupHovered = false; popup.style.display = "none"; return; }
   const video = document.querySelector("video");
   const time = video ? video.currentTime : 0;
-  const existing = history.findIndex((h, i) => Math.abs(i - histIdx) <= 1 && h.text === text);
-  if (existing >= 0) {
-    histIdx = existing;
-  } else if (!history.length || history[history.length - 1].text !== text) {
-    history.push({ text, time });
-    if (history.length > 200) { history.splice(0, history.length - 200); if (loopIdx >= 0) loopIdx -= 1; }
-    histIdx = history.length - 1;
-  }
+  ({ histIdx, loopIdx } = pushHistory(history, histIdx, loopIdx, text, time));
   const lang = settings.targetLang === "en" ? "en" : "zh-TW";
   zhEl.textContent = lang === "en" ? "Translating..." : "翻譯中…";
   translateSub(text, lang).then((tr) => {
@@ -400,7 +386,7 @@ function seekHistory(dir) {
   if (target < 0 || target >= history.length) return;
   if (dir === 0 && histIdx < 0) return;
   histIdx = target;
-  const ms = Math.max(0, Math.floor((history[histIdx].time - 0.5) * 1000));
+  const ms = seekMs(history[histIdx].time);
   document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
 }
 
@@ -410,14 +396,14 @@ async function translateSub(text, lang = "zh-TW") {
   try {
     const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|${lang}`);
     const d = await r.json();
-    setCache(zhCache, key, d?.responseData?.translatedText || "");
-  } catch { setCache(zhCache, key, ""); }
+    setCache(zhCache, key, d?.responseData?.translatedText || "", CACHE_MAX);
+  } catch { setCache(zhCache, key, "", CACHE_MAX); }
   return zhCache.get(key);
 }
 
 function currentSubtitle() {
   const el = document.querySelector(".player-timedtext-text-container");
-  return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+  return el ? normalizeSubtitle(el.textContent) : "";
 }
 
 setInterval(() => {
@@ -439,7 +425,7 @@ setInterval(() => {
   if (loopOn && loopIdx >= 0 && text && history[loopIdx] && text !== history[loopIdx].text && Date.now() - lastLoopSeek > 1500) {
     lastLoopSeek = Date.now();
     histIdx = loopIdx;
-    const ms = Math.max(0, Math.floor((history[loopIdx].time - 0.5) * 1000));
+    const ms = seekMs(history[loopIdx].time);
     document.dispatchEvent(new CustomEvent("jimaku-seek", { detail: ms }));
     return;
   }

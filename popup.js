@@ -63,8 +63,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   }
 
   document.getElementById("export").onclick = () => {
-    const csv = saved.map((s) => [s.word, s.reading, s.meaning, s.sentence].map((v) => `"${(v || "").replaceAll('"', '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([buildCsv(saved)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "jimaku-words.csv";
@@ -91,9 +90,8 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     const file = importFile.files[0];
     importFile.value = "";
     if (!file) return;
-    let data;
-    try { data = JSON.parse(await file.text()); } catch { backupStatus.textContent = "匯入失敗：不是有效的 JSON，現有資料未更動。"; return; }
-    if (!data || !Array.isArray(data.saved)) { backupStatus.textContent = "匯入失敗：格式不對（缺 saved 陣列），現有資料未更動。"; return; }
+    const data = parseBackup(await file.text());
+    if (!data) { backupStatus.textContent = "匯入失敗：不是有效的備份 JSON，現有資料未更動。"; return; }
     const { added, updated } = mergeBackup(saved, stats, data);
     const set = { saved, stats };
     if (data.settings && typeof data.settings === "object") set.settings = { ...DEFAULTS, ...data.settings };
@@ -115,7 +113,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
 
   // SRS 複習：間隔 1/3/7/14/30 天
   const now = Date.now();
-  const due = saved.filter((s) => !s.due || s.due <= now);
+  const due = dueWords(saved, now);
   const dueCountEl = document.getElementById("due-count");
   let idx = 0;
   const wordEl = document.getElementById("review-word");
@@ -155,11 +153,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
       Object.assign(item, gradeItem(item, remembered));
       const today = dayKey();
       stats[today] = (stats[today] || 0) + 1;
-      const cutoff = Date.now() - 365 * 86400000;
-      for (const k of Object.keys(stats)) {
-        const [y, m, dd] = k.split("-").map(Number);
-        if (new Date(y, m - 1, dd) < cutoff) delete stats[k];
-      }
+      pruneStats(stats);
       chrome.storage.local.set({ saved, stats });
       renderStats();
     }
