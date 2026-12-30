@@ -41,6 +41,12 @@ button{background:#e50914;color:#fff;border:none;border-radius:8px;padding:8px 1
 <div class="item">A 上一句　D 下一句　S 重播本句<br>L 單句循環　P 影子跟讀　G 文法解析　Esc 關閉視窗</div>
 <h1>已存單字 <span id="count"></span></h1>
 <div id="list"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
 <button id="export">匯出 CSV（Anki）</button>
+<button id="backup" style="background:#333">備份 JSON</button>
+<button id="import" style="background:#333">匯入備份</button>
+<input type="file" id="import-file" accept=".json,application/json" style="display:none">
+</div>
+<div id="backup-status" style="margin-top:8px;color:#aaa;font-size:12px"></div>
 <script src="popup.js"></script>
 </body></html>

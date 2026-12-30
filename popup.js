@@ -79,6 +79,49 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const backupStatus = document.getElementById("backup-status");
+  document.getElementById("backup").onclick = () => {
+    chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
+      const data = { app: "jimaku-learn", version: 1, exportedAt: new Date().toISOString(), saved, stats, settings };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `jimaku-backup-${dayKey()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      backupStatus.textContent = `已備份 ${saved.length} 個單字（不含 API key）。`;
+    });
+  };
+  const importFile = document.getElementById("import-file");
+  document.getElementById("import").onclick = () => importFile.click();
+  importFile.onchange = async () => {
+    const file = importFile.files[0];
+    importFile.value = "";
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { backupStatus.textContent = "匯入失敗：不是有效的 JSON，現有資料未更動。"; return; }
+    if (!data || !Array.isArray(data.saved)) { backupStatus.textContent = "匯入失敗：格式不對（缺 saved 陣列），現有資料未更動。"; return; }
+    let added = 0, updated = 0;
+    for (const item of data.saved) {
+      if (!item || typeof item.word !== "string" || !item.word) continue;
+      const cur = saved.find((x) => x.word === item.word);
+      if (!cur) { saved.push(item); added++; }
+      else if ((item.level || 0) > (cur.level || 0)) { Object.assign(cur, item); updated++; }
+    }
+    if (data.stats && typeof data.stats === "object") {
+      for (const [k, v] of Object.entries(data.stats)) {
+        if (typeof v === "number") stats[k] = Math.max(stats[k] || 0, v);
+      }
+    }
+    const set = { saved, stats };
+    if (data.settings && typeof data.settings === "object") set.settings = { ...DEFAULTS, ...data.settings };
+    chrome.storage.local.set(set, () => {
+      backupStatus.textContent = `匯入完成：新增 ${added}、更新 ${updated}，共 ${saved.length} 個單字。設定已套用，重新打開 popup 生效。`;
+      renderList();
+      renderStats();
+    });
+  };
+
   function speakJa(text) {
     if (!text || !window.speechSynthesis) return;
     speechSynthesis.cancel();
