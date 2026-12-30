@@ -50,7 +50,6 @@ function updateOverlayOutline() {
   if (!overlay) return;
   overlay.style.outline = loopOn ? "2px solid #ffd966" : shadowOn ? "2px solid #4fc3f7" : "none";
 }
-const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28, targetLang: "zh-TW" };
 let settings = { ...DEFAULTS };
 let savedWords = new Set();
 chrome.storage.local.get({ saved: [] }, ({ saved }) => { savedWords = new Set(saved.map((x) => x.word)); if (lastText) renderSubtitle(lastText); });

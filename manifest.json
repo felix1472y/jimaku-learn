@@ -18,6 +18,7 @@
         "https://www.netflix.com/*"
       ],
       "js": [
+        "shared.js",
         "content.js"
       ],
       "css": [

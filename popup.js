@@ -1,4 +1,3 @@
-const DEFAULTS = { furigana: true, zh: true, zhBlur: true, controls: true, fontSize: 28, targetLang: "zh-TW" };
 chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
   const s = { ...DEFAULTS, ...settings };
   for (const key of ["furigana", "zh", "zhBlur", "controls"]) {
@@ -19,18 +18,12 @@ chrome.storage.local.get({ settings: DEFAULTS }, ({ settings }) => {
   };
 });
 
-const dayKey = (t = Date.now()) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   function renderStats() {
     const today = dayKey();
     const savedToday = saved.filter((x) => x.at && dayKey(x.at) === today).length;
     const active = new Set([...saved.filter((x) => x.at).map((x) => dayKey(x.at)), ...Object.keys(stats)]);
-    let streak = 0; const d = new Date();
-    if (!active.has(dayKey(d))) d.setDate(d.getDate() - 1);
-    while (active.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+    const streak = streakDays(active);
     document.getElementById("stats").textContent = `今日存詞 ${savedToday} ・ 今日複習 ${stats[today] || 0} ・ 連續 ${streak} 天`;
   }
   renderStats();
@@ -101,18 +94,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     let data;
     try { data = JSON.parse(await file.text()); } catch { backupStatus.textContent = "匯入失敗：不是有效的 JSON，現有資料未更動。"; return; }
     if (!data || !Array.isArray(data.saved)) { backupStatus.textContent = "匯入失敗：格式不對（缺 saved 陣列），現有資料未更動。"; return; }
-    let added = 0, updated = 0;
-    for (const item of data.saved) {
-      if (!item || typeof item.word !== "string" || !item.word) continue;
-      const cur = saved.find((x) => x.word === item.word);
-      if (!cur) { saved.push(item); added++; }
-      else if ((item.level || 0) > (cur.level || 0)) { Object.assign(cur, item); updated++; }
-    }
-    if (data.stats && typeof data.stats === "object") {
-      for (const [k, v] of Object.entries(data.stats)) {
-        if (typeof v === "number") stats[k] = Math.max(stats[k] || 0, v);
-      }
-    }
+    const { added, updated } = mergeBackup(saved, stats, data);
     const set = { saved, stats };
     if (data.settings && typeof data.settings === "object") set.settings = { ...DEFAULTS, ...data.settings };
     chrome.storage.local.set(set, () => {
@@ -132,7 +114,6 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   }
 
   // SRS 複習：間隔 1/3/7/14/30 天
-  const INTERVALS = [1, 3, 7, 14, 30];
   const now = Date.now();
   const due = saved.filter((s) => !s.due || s.due <= now);
   const dueCountEl = document.getElementById("due-count");
@@ -171,8 +152,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     const cur = due[idx];
     const item = saved.find((s) => s.word === cur.word);
     if (item) {
-      item.level = remembered ? Math.min((item.level || 0) + 1, INTERVALS.length - 1) : 0;
-      item.due = Date.now() + INTERVALS[item.level] * 86400000;
+      Object.assign(item, gradeItem(item, remembered));
       const today = dayKey();
       stats[today] = (stats[today] || 0) + 1;
       const cutoff = Date.now() - 365 * 86400000;
