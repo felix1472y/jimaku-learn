@@ -116,6 +116,7 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   const due = dueWords(saved, now);
   const dueCountEl = document.getElementById("due-count");
   let idx = 0;
+  const requeued = new Set(); // 本輪已重排過的詞，只重排一次
   const wordEl = document.getElementById("review-word");
   const speakBtn = document.getElementById("review-speak");
   const showBtn = document.getElementById("review-show");
@@ -148,6 +149,12 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   };
   function grade(remembered) {
     const cur = due[idx];
+    if (cur?.retry) {
+      // 本輪重測：不升級、不改到期日（第一次按忘了已排明天），也不重複計 stats
+      idx++;
+      render();
+      return;
+    }
     const item = saved.find((s) => s.word === cur.word);
     if (item) {
       Object.assign(item, gradeItem(item, remembered));
@@ -156,6 +163,10 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
       pruneStats(stats);
       chrome.storage.local.set({ saved, stats });
       renderStats();
+    }
+    if (!remembered && cur && !requeued.has(cur.word)) {
+      requeued.add(cur.word);
+      due.push({ ...cur, retry: true }); // 排到本輪隊尾再測一次
     }
     idx++;
     render();
