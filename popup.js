@@ -131,7 +131,12 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
     document.getElementById("review-sentence").textContent = cur?.sentence || "";
     againBtn.style.display = goodBtn.style.display = "none";
     if (!cur) {
-      wordEl.textContent = "複習完了 🎉";
+      // 區分：一開始就沒到期（或還沒存生詞）vs 真的把本輪複習完
+      wordEl.textContent = !saved.length
+        ? "還沒有生詞，先去存幾個吧"
+        : !due.length
+          ? "沒有到期單字"
+          : "複習完了 🎉";
       speakBtn.style.display = showBtn.style.display = "none";
       return;
     }
