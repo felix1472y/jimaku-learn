@@ -173,6 +173,20 @@ chrome.storage.local.get({ saved: [], stats: {} }, ({ saved, stats }) => {
   }
   againBtn.onclick = () => grade(false);
   goodBtn.onclick = () => grade(true);
+  // SRS 鍵盤快捷鍵：空白鍵顯示答案，1=記得（常用放左邊）、2=忘了，V 發音
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t.matches("input, select, textarea") || t.isContentEditable) return;
+    if (!due[idx]) return;
+    const shown = showBtn.style.display === "none";
+    if ((e.key === " " || e.key === "Enter") && !shown) {
+      e.preventDefault();
+      showBtn.click();
+    } else if (shown && e.key === "1") grade(true);
+    else if (shown && e.key === "2") grade(false);
+    else if (e.key.toLowerCase() === "v") speakJa(due[idx].word);
+  });
   renderList();
   render();
 });
